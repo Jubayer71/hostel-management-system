@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Entry/Exit Logs</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <div class="topbar">
+    <span class="menu-btn" onclick="toggleSidebar()">☰</span>
+  </div>
+
+  <div class="sidebar" id="sidebar">
+    <a href="admin_dashboard.html"><i class="fas fa-home"></i> Dashboard</a>
+    <a href="student_list.html"><i class="fas fa-user-graduate"></i> Students</a>
+    <a href="face_recognition.html"><i class="fas fa-user-check"></i> Facial Registration</a>
+    <a href="live_monitoring.html"><i class="fas fa-video"></i> Live Monitoring</a>
+    <a href="rooms.html"><i class="fas fa-bed"></i> Rooms</a>
+    <a href="notice.html"><i class="fas fa-bullhorn"></i> Notices</a>
+    <a href="complaints.html"><i class="fas fa-exclamation-circle"></i> Complaints</a>
+    <a href="payments.html"><i class="fas fa-money-bill-wave"></i> Payments</a>
+    <a href="entry_exit_logs.html" class="active"><i class="fas fa-clock"></i> Entry/Exit Logs</a>
+    <button onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</button>
+  </div>
+
+  <div class="page-container">
+
+    <div class="page-header">
+      <h2>Entry/Exit Logs</h2>
+    </div>
+
+    <div class="card">
+      <h3>Student Entry/Exit History</h3>
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Student ID</th>
+              <th>Event Type</th>
+              <th>Date & Time</th>
+            </tr>
+          </thead>
+          <tbody id="logsTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    function loadLogs() {
+      fetch("http://localhost:3000/entry-exit-logs")
+        .then(res => {
+          if (!res.ok) {
+            throw new Error("Failed to load logs");
+          }
+          return res.json();
+        })
+        .then(data => {
+          let rows = "";
+
+          data.forEach(log => {
+            const date = new Date(log.event_time);
+
+            rows += `
+              <tr>
+                <td>${log.name || "Deleted Student"}</td>
+                <td>${log.student_id || "N/A"}</td>
+                <td>${log.event_type}</td>
+                <td>${date.toLocaleString()}</td>
+              </tr>
+            `;
+          });
+
+          document.getElementById("logsTable").innerHTML =
+            rows || `<tr><td colspan="4">No records found</td></tr>`;
+        })
+        .catch(error => {
+          console.error(error);
+          document.getElementById("logsTable").innerHTML =
+            `<tr><td colspan="4">Unable to load logs</td></tr>`;
+        });
+    }
+
+    function toggleSidebar() {
+      document.getElementById("sidebar").classList.toggle("active");
+    }
+
+    function logout() {
+      localStorage.removeItem("user");
+      window.location.href = "login.html";
+    }
+
+    window.onload = loadLogs;
+  </script>
+
+</body>
+</html>

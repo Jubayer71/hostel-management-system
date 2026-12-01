@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Payments - Hostel Management System</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="studentStyle.css">
+</head>
+
+<body>
+
+  <div class="topbar">
+    <a href="student_dashboard.html" class="topbar-brand">
+      <i class="fas fa-building"></i> Student Portal
+    </a>
+
+    <div class="topbar-actions">
+      <a href="student_dashboard.html" class="btn btn-secondary btn-sm">
+        <i class="fas fa-arrow-left"></i> Dashboard
+      </a>
+    </div>
+  </div>
+
+  <div class="page-container">
+
+    <div class="page-header">
+      <div>
+        <h2>My Payments</h2>
+        <p class="page-subtitle">View your monthly hostel fee and payment history.</p>
+      </div>
+    </div>
+
+    <div class="status-banner" id="currentPaymentStatus">
+      Loading payment status...
+    </div>
+
+    <div class="card">
+      <h3>Monthly Hostel Fee</h3>
+      <h2 style="margin: 0 0 16px; font-size: 32px; color: #212529;">৳3,000</h2>
+
+      <button id="payBtn" class="btn btn-success" onclick="payFee()">
+        <i class="fas fa-credit-card"></i> Pay Now
+      </button>
+
+      <p id="paymentMsg" style="margin-top: 12px; font-size: 14px; font-weight: 600;"></p>
+    </div>
+
+    <div class="card">
+      <h3>Payment History</h3>
+      <div id="paymentHistory">
+        Loading payment history...
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    let currentPayment = null;
+
+    const user = JSON.parse(localStorage.getItem("user"));
+
+    if (!user || user.role !== "student") {
+      window.location.href = "login.html";
+    }
+
+    function loadPaymentHistory() {
+      fetch(`http://localhost:3000/student-payments/${user.student_db_id}`)
+        .then(res => res.json())
+        .then(data => {
+          const now = new Date();
+
+          currentPayment = data.find(payment =>
+            Number(payment.month) === now.getMonth() + 1 &&
+            Number(payment.year) === now.getFullYear()
+          );
+
+          const statusDiv = document.getElementById("currentPaymentStatus");
+          const payBtn = document.getElementById("payBtn");
+
+          if (!currentPayment) {
+            statusDiv.innerText = "No payment record generated for this month.";
+            payBtn.disabled = true;
+          } else if (currentPayment.status === "Paid") {
+            statusDiv.innerText = "Current Month: Paid";
+            payBtn.innerHTML = '<i class="fas fa-check"></i> Already Paid';
+            payBtn.disabled = true;
+          } else {
+            statusDiv.innerText = "Current Month: Unpaid";
+            payBtn.disabled = false;
+          }
+
+          const history = document.getElementById("paymentHistory");
+
+          if (data.length === 0) {
+            history.innerHTML = "<p>No payment records found.</p>";
+            return;
+          }
+
+          let rows = "";
+
+          data.forEach(payment => {
+            const monthName = new Date(
+              payment.year,
+              payment.month - 1
+            ).toLocaleString("en-US", { month: "long" });
+
+            const paymentDate = payment.payment_date
+              ? new Date(payment.payment_date).toLocaleDateString()
+              : "Not Paid";
+
+            const isPaid = payment.status === "Paid";
+
+            rows += `
+              <tr>
+                <td>${monthName} ${payment.year}</td>
+                <td>৳${Number(payment.amount).toLocaleString()}</td>
+                <td>
+                  <span class="badge ${isPaid ? "badge-success" : "badge-danger"}">
+                    ${payment.status}
+                  </span>
+                </td>
+                <td>${paymentDate}</td>
+              </tr>
+            `;
+          });
+
+          history.innerHTML = `
+            <div class="table-wrapper">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Month</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th>Payment Date</th>
+                  </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>
+          `;
+        })
+        .catch(error => {
+          console.log(error);
+          document.getElementById("paymentHistory").innerText =
+            "Failed to load payment history.";
+        });
+    }
+
+    function payFee() {
+      if (!currentPayment || currentPayment.status !== "Unpaid") {
+        return;
+      }
+
+      if (!confirm("Are you sure you want to pay this month's hostel fee?")) {
+        return;
+      }
+
+      fetch(`http://localhost:3000/pay-fee/${currentPayment.id}`, {
+        method: "PUT"
+      })
+        .then(async res => {
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.message || "Payment failed");
+          }
+          return data;
+        })
+        .then(data => {
+          document.getElementById("paymentMsg").innerText = data.message;
+          loadPaymentHistory();
+        })
+        .catch(error => {
+          console.log(error);
+          document.getElementById("paymentMsg").innerText = error.message;
+        });
+    }
+
+    loadPaymentHistory();
+  </script>
+
+</body>
+</html>

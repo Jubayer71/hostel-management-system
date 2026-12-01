@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hall Notices - Hostel Management System</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="studentStyle.css">
+</head>
+
+<body>
+
+  <div class="topbar">
+    <a href="student_dashboard.html" class="topbar-brand">
+      <i class="fas fa-building"></i> Student Portal
+    </a>
+
+    <div class="topbar-actions">
+      <a href="student_dashboard.html" class="btn btn-secondary btn-sm">
+        <i class="fas fa-arrow-left"></i> Dashboard
+      </a>
+    </div>
+  </div>
+
+  <div class="page-container">
+
+    <div class="page-header">
+      <div>
+        <h2>Hall Notices</h2>
+        <p class="page-subtitle">Stay updated with the latest hostel announcements.</p>
+      </div>
+    </div>
+
+    <div id="noticeContainer">
+      <div class="status-banner">Loading notices...</div>
+    </div>
+
+  </div>
+
+  <script>
+    const user = JSON.parse(localStorage.getItem("user"));
+
+    if (!user || user.role !== "student") {
+      window.location.href = "login.html";
+    }
+
+    function loadNotices() {
+      fetch("http://localhost:3000/notices")
+        .then(res => res.json())
+        .then(data => {
+          const container = document.getElementById("noticeContainer");
+
+          if (data.length === 0) {
+            container.innerHTML = '<div class="status-banner">No notices available.</div>';
+            return;
+          }
+
+          let html = "";
+
+          data.forEach(n => {
+            html += `
+              <div class="notice-item">
+                <h3>${n.title}</h3>
+                <p>${n.description}</p>
+              </div>
+            `;
+          });
+
+          container.innerHTML = html;
+        })
+        .catch(error => {
+          console.log(error);
+          document.getElementById("noticeContainer").innerHTML =
+            '<div class="status-banner">Failed to load notices.</div>';
+        });
+    }
+
+    loadNotices();
+  </script>
+
+</body>
+</html>

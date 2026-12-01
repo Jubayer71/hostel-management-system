@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Seat Request - Hostel Management System</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="studentStyle.css">
+
+  <style>
+    .status-box {
+      background: #f8fafc;
+      border: 1px solid #e5e7eb;
+      border-left: 4px solid #3498db;
+      border-radius: 8px;
+      padding: 16px 18px;
+      font-size: 14px;
+      line-height: 1.8;
+      color: #374151;
+      margin-bottom: 16px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="topbar">
+    <a href="student_dashboard.html" class="topbar-brand">
+      <i class="fas fa-building"></i> Student Portal
+    </a>
+
+    <div class="topbar-actions">
+      <a href="student_dashboard.html" class="btn btn-secondary btn-sm">
+        <i class="fas fa-arrow-left"></i> Dashboard
+      </a>
+    </div>
+  </div>
+
+  <div class="page-container">
+
+    <div class="page-header">
+      <div>
+        <h2>Seat Request</h2>
+        <p class="page-subtitle">Request a seat in the hostel and track your application.</p>
+      </div>
+    </div>
+
+    <div class="two-col-grid">
+
+      <!-- Request Section -->
+      <div class="card">
+        <h3>Apply for a Hostel Seat</h3>
+
+        <p style="color: #4b5563; font-size: 14px; line-height: 1.6; margin-top: 0; margin-bottom: 20px;">
+          Submit a request for a hostel seat. The admin will review your application and assign an available room.
+        </p>
+
+        <button id="requestBtn" class="btn btn-primary" onclick="submitRequest()">
+          <i class="fas fa-chair"></i> Request a Seat
+        </button>
+
+        <p id="requestMsg" style="margin-top: 14px; font-size: 14px; font-weight: 600;"></p>
+      </div>
+
+      <!-- Request Status -->
+      <div class="card">
+        <h3>My Request Status</h3>
+
+        <div id="requestStatus" class="status-box">
+          Loading request information...
+        </div>
+
+        <button id="cancelBtn" class="btn btn-danger" onclick="cancelRequest()" style="display:none;">
+          <i class="fas fa-times"></i> Cancel Request
+        </button>
+      </div>
+
+    </div>
+
+  </div>
+
+  <script>
+    const user = JSON.parse(localStorage.getItem("user"));
+
+    if (!user || user.role !== "student") {
+      window.location.href = "login.html";
+    }
+
+    loadRequestStatus();
+
+    function submitRequest() {
+      fetch("http://localhost:3000/request-seat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          student_id: user.student_db_id
+        })
+      })
+        .then(res => res.json())
+        .then(data => {
+          document.getElementById("requestMsg").innerText = data.message;
+
+          if (data.message === "Seat request submitted successfully") {
+            document.getElementById("requestBtn").disabled = true;
+            loadRequestStatus();
+          }
+        })
+        .catch(error => {
+          console.log(error);
+          document.getElementById("requestMsg").innerText =
+            "Unable to connect to server";
+        });
+    }
+
+    function loadRequestStatus() {
+      fetch(`http://localhost:3000/student-seat-status/${user.student_db_id}`)
+        .then(res => res.json())
+        .then(data => {
+          const statusDiv = document.getElementById("requestStatus");
+          const cancelBtn = document.getElementById("cancelBtn");
+          const requestBtn = document.getElementById("requestBtn");
+
+          if (data.request_id === null) {
+            cancelBtn.dataset.requestId = data.request_id;
+            statusDiv.innerHTML = "You haven't submitted any seat request yet.";
+            cancelBtn.style.display = "none";
+
+            requestBtn.disabled = data.room_id !== null;
+
+            if (data.room_id !== null) {
+              statusDiv.innerHTML = `You are already assigned to <strong>Room ${data.room}</strong>.`;
+              statusDiv.style.borderLeftColor = "#198754";
+            }
+
+            return;
+          }
+
+          statusDiv.innerHTML = `
+            <strong>Request ID:</strong> ${data.request_id}<br>
+            <strong>Request Date:</strong> ${new Date(data.request_date).toLocaleString()}<br>
+            <strong>Status:</strong> ${data.status}
+          `;
+
+          if (data.status === "Pending") {
+            cancelBtn.dataset.requestId = data.request_id;
+            cancelBtn.style.display = "inline-flex";
+            requestBtn.disabled = true;
+          } else {
+            cancelBtn.style.display = "none";
+            requestBtn.disabled = true;
+          }
+        })
+        .catch(error => {
+          console.log(error);
+          document.getElementById("requestStatus").innerText =
+            "Failed to load request status.";
+        });
+    }
+
+    function cancelRequest() {
+      if (!confirm("Are you sure you want to cancel your seat request?")) {
+        return;
+      }
+
+      const requestId = document.getElementById("cancelBtn").dataset.requestId;
+
+      fetch(`http://localhost:3000/cancel-seat-request/${requestId}`, {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          student_id: user.student_db_id
+        })
+      })
+        .then(res => res.json())
+        .then(data => {
+          document.getElementById("requestMsg").innerText = data.message;
+
+          if (data.message === "Seat request cancelled successfully") {
+            loadRequestStatus();
+          }
+        })
+        .catch(error => {
+          console.log(error);
+          document.getElementById("requestMsg").innerText =
+            "Failed to cancel request.";
+        });
+    }
+  </script>
+
+</body>
+</html>

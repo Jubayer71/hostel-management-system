@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Room Management</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+
+  <style>
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+      margin-bottom: 25px;
+    }
+
+    .summary-grid .card {
+      margin-bottom: 0;
+    }
+
+    .add-room-form {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .add-room-form input {
+      flex: 1;
+      min-width: 220px;
+      max-width: 400px;
+    }
+
+    /* Seat Requests */
+    .request-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 15px;
+      padding: 16px;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      background: #f8fafc;
+      margin-bottom: 12px;
+    }
+
+    .request-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .request-info h4 {
+      margin: 0 0 6px;
+      font-size: 16px;
+      color: #212529;
+    }
+
+    .request-info p {
+      margin: 3px 0;
+      font-size: 13px;
+      color: #4b5563;
+    }
+
+    .request-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    /* Room Cards Grid */
+    .room-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .room-card {
+      background: #f8fafc;
+      border: 1px solid #e5e7eb;
+      border-top: 4px solid #2563eb;
+      border-radius: 8px;
+      padding: 18px;
+    }
+
+    .room-card h4 {
+      margin: 0 0 12px;
+      font-size: 17px;
+      color: #212529;
+    }
+
+    .room-card p {
+      margin: 5px 0;
+      font-size: 14px;
+      color: #4b5563;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .room-progress {
+      width: 100%;
+      height: 8px;
+      background: #e5e7eb;
+      border-radius: 10px;
+      overflow: hidden;
+      margin-top: 14px;
+    }
+
+    .room-progress-fill {
+      height: 100%;
+      background: #198754;
+      transition: width 0.3s ease;
+    }
+
+    @media (max-width: 900px) {
+      .summary-grid,
+      .room-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 600px) {
+      .summary-grid,
+      .room-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="topbar">
+    <span class="menu-btn" onclick="toggleSidebar()">☰</span>
+  </div>
+
+  <!-- Sidebar -->
+  <div class="sidebar" id="sidebar">
+    <a href="admin_dashboard.html"><i class="fas fa-home"></i> Dashboard</a>
+    <a href="student_list.html"><i class="fas fa-user-graduate"></i> Students</a>
+    <a href="face_recognition.html"><i class="fas fa-user-check"></i> Facial Registration</a>
+    <a href="live_monitoring.html"><i class="fas fa-video"></i> Live Monitoring</a>
+    <a href="rooms.html" class="active"><i class="fas fa-bed"></i> Rooms</a>
+    <a href="notice.html"><i class="fas fa-bullhorn"></i> Notices</a>
+    <a href="complaints.html"><i class="fas fa-exclamation-circle"></i> Complaints</a>
+    <a href="payments.html"><i class="fas fa-money-bill-wave"></i> Payments</a>
+    <a href="entry_exit_logs.html"><i class="fas fa-clock"></i> Entry/Exit Logs</a>
+    <button onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</button>
+  </div>
+
+  <!-- Main Content -->
+  <div class="page-container">
+
+    <div class="page-header">
+      <h2>Room Management</h2>
+    </div>
+
+    <!-- Room Summary -->
+    <div class="summary-grid">
+      <div class="card stat-card">
+        <span class="stat-label">Total Rooms</span>
+        <span class="stat-value" id="totalRooms">0</span>
+      </div>
+
+      <div class="card stat-card">
+        <span class="stat-label">Occupied Beds</span>
+        <span class="stat-value" id="occupiedBeds">0</span>
+      </div>
+
+      <div class="card stat-card">
+        <span class="stat-label">Available Beds</span>
+        <span class="stat-value" id="availableBeds">0</span>
+      </div>
+    </div>
+
+    <!-- Add New Room -->
+    <div class="card">
+      <h3>Add New Room</h3>
+
+      <div class="add-room-form">
+        <input type="text" id="roomNumber" class="form-control" placeholder="Enter room number (e.g. 202)">
+        <button class="btn btn-success" onclick="addRoom()">Add Room</button>
+      </div>
+    </div>
+
+    <!-- Seat Requests -->
+    <div class="card">
+      <h3>Seat Requests</h3>
+
+      <div id="requestsContainer">
+        <p style="color:#6c757d; margin:0;">Loading seat requests...</p>
+      </div>
+    </div>
+
+    <!-- All Rooms -->
+    <div class="card">
+      <h3>All Rooms</h3>
+
+      <div class="room-grid" id="roomGrid">
+        <p style="color:#6c757d; margin:0;">Loading rooms...</p>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // Login Check
+    const user = JSON.parse(localStorage.getItem("user"));
+
+    if (!user) {
+      window.location.href = "login.html";
+    }
+
+    // Sidebar
+    function toggleSidebar() {
+      document.getElementById("sidebar").classList.toggle("active");
+    }
+
+    // Logout
+    function logout() {
+      localStorage.removeItem("user");
+      window.location.href = "login.html";
+    }
+
+    // Load All Rooms
+    function loadRooms() {
+      fetch("http://localhost:3000/rooms")
+        .then(response => {
+          if (!response.ok) {
+            throw new Error("Failed to load rooms");
+          }
+          return response.json();
+        })
+        .then(data => {
+          const roomGrid = document.getElementById("roomGrid");
+
+          let totalRooms = data.length;
+          let occupiedBeds = 0;
+          let availableBeds = 0;
+
+          roomGrid.innerHTML = "";
+
+          data.forEach(room => {
+            occupiedBeds += Number(room.occupied);
+            availableBeds += Number(room.available);
+
+            roomGrid.innerHTML += `
+              <div class="room-card">
+                <h4>Room ${room.room_number}</h4>
+                <p><span>Capacity</span><strong>${room.capacity}</strong></p>
+                <p><span>Occupied</span><strong>${room.occupied}</strong></p>
+                <p><span>Available</span><strong>${room.available}</strong></p>
+
+                <div class="room-progress">
+                  <div class="room-progress-fill"
+                    style="width: ${(room.occupied / room.capacity) * 100}%">
+                  </div>
+                </div>
+              </div>
+            `;
+          });
+
+          document.getElementById("totalRooms").innerText = totalRooms;
+          document.getElementById("occupiedBeds").innerText = occupiedBeds;
+          document.getElementById("availableBeds").innerText = availableBeds;
+
+          if (data.length === 0) {
+            roomGrid.innerHTML =
+              '<p style="color:#6c757d; margin:0;">No rooms found. Add your first room.</p>';
+          }
+        })
+        .catch(error => {
+          console.error("Error loading rooms:", error);
+          document.getElementById("roomGrid").innerHTML =
+            '<p style="color:#dc3545; margin:0;">Could not load rooms. Please check the server.</p>';
+        });
+    }
+
+    // Add New Room
+    function addRoom() {
+      const roomNumber = document.getElementById("roomNumber").value.trim();
+
+      if (roomNumber === "") {
+        alert("Please enter a room number");
+        return;
+      }
+
+      fetch("http://localhost:3000/add-room", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          room_number: roomNumber
+        })
+      })
+        .then(response => {
+          if (!response.ok) {
+            return response.json().then(data => {
+              throw new Error(data.message);
+            });
+          }
+          return response.json();
+        })
+        .then(data => {
+          alert(data.message);
+          document.getElementById("roomNumber").value = "";
+          loadRooms();
+        })
+        .catch(error => {
+          console.error("Error adding room:", error);
+          alert(error.message || "Something went wrong");
+        });
+    }
+
+    // Load Seat Requests
+    function loadSeatRequests() {
+      fetch("http://localhost:3000/seat-requests")
+        .then(response => {
+          if (!response.ok) {
+            throw new Error("Failed to load seat requests");
+          }
+          return response.json();
+        })
+        .then(data => {
+          const container = document.getElementById("requestsContainer");
+          container.innerHTML = "";
+
+          // Show only pending requests
+          const pendingRequests = data.filter(
+            request => request.status === "Pending"
+          );
+
+          if (pendingRequests.length === 0) {
+            container.innerHTML =
+              '<p style="color:#6c757d; margin:0;">No pending seat requests.</p>';
+            return;
+          }
+
+          pendingRequests.forEach(request => {
+            container.innerHTML += `
+              <div class="request-item">
+                <div class="request-info">
+                  <h4>${request.name} <span class="badge badge-warning" style="margin-left:8px;">${request.status}</span></h4>
+                  <p>University ID: ${request.university_id}</p>
+                  <p>Phone: ${request.phone || "Not provided"}</p>
+                  <p>Request Date: ${new Date(request.request_date).toLocaleString()}</p>
+                </div>
+
+                <div class="request-actions">
+                  <button class="btn btn-success btn-sm"
+                    onclick="updateRequest(${request.request_id}, 'Approved')">
+                    <i class="fas fa-check"></i> Approve
+                  </button>
+
+                  <button class="btn btn-danger btn-sm"
+                    onclick="updateRequest(${request.request_id}, 'Rejected')">
+                    <i class="fas fa-times"></i> Reject
+                  </button>
+                </div>
+              </div>
+            `;
+          });
+        })
+        .catch(error => {
+          console.error("Error loading requests:", error);
+          document.getElementById("requestsContainer").innerHTML =
+            '<p style="color:#dc3545; margin:0;">Could not load seat requests.</p>';
+        });
+    }
+
+    // Approve or Reject Seat Request
+    function updateRequest(requestId, status) {
+      const action = status === "Approved" ? "approve" : "reject";
+
+      if (!confirm(`Are you sure you want to ${action} this request?`)) {
+        return;
+      }
+
+      fetch(`http://localhost:3000/seat-request/${requestId}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          status: status
+        })
+      })
+        .then(response => {
+          return response.json().then(data => {
+            if (!response.ok) {
+              throw new Error(data.message);
+            }
+            return data;
+          });
+        })
+        .then(data => {
+          if (status === "Approved" && data.room_number) {
+            alert(
+              `${data.message}\nAssigned Room: ${data.room_number}`
+            );
+          } else {
+            alert(data.message);
+          }
+
+          // Refresh requests and room availability
+          loadSeatRequests();
+          loadRooms();
+        })
+        .catch(error => {
+          console.error("Error updating request:", error);
+          alert(error.message || "Something went wrong");
+        });
+    }
+
+    // Initial Loading
+    loadRooms();
+    loadSeatRequests();
+  </script>
+
+</body>
+</html>

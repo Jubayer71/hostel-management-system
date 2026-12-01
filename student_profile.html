@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Profile - Hostel Management System</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="studentStyle.css">
+</head>
+
+<body>
+
+  <div class="topbar">
+    <a href="student_dashboard.html" class="topbar-brand">
+      <i class="fas fa-building"></i> Student Portal
+    </a>
+
+    <div class="topbar-actions">
+      <a href="student_dashboard.html" class="btn btn-secondary btn-sm">
+        <i class="fas fa-arrow-left"></i> Dashboard
+      </a>
+    </div>
+  </div>
+
+  <div class="page-container">
+
+    <div class="page-header">
+      <h2>My Profile</h2>
+    </div>
+
+    <div class="two-col-grid">
+
+      <!-- Personal Details Card -->
+      <div class="card">
+        <h3>Personal Information</h3>
+
+        <div class="form-group">
+          <label for="name">Full Name</label>
+          <input type="text" id="name" class="form-control" readonly>
+        </div>
+
+        <div class="form-group">
+          <label for="student_id">University ID</label>
+          <input type="text" id="student_id" class="form-control" readonly>
+        </div>
+
+        <div class="form-group">
+          <label for="phone">Phone Number</label>
+          <input type="text" id="phone" class="form-control" readonly>
+        </div>
+
+        <div class="form-group">
+          <label for="room">Room Number</label>
+          <input type="text" id="room" class="form-control" readonly>
+        </div>
+
+        <button id="editBtn" class="btn btn-primary" onclick="enableEdit()">
+          <i class="fas fa-edit"></i> Edit Profile
+        </button>
+
+        <button id="saveBtn" class="btn btn-success" onclick="saveProfile()" style="display:none;">
+          <i class="fas fa-save"></i> Save Changes
+        </button>
+
+        <p id="msg" style="margin-top: 12px; font-size: 14px; font-weight: 600;"></p>
+      </div>
+
+      <!-- Change Password Card -->
+      <div class="card">
+        <h3>Change Password</h3>
+
+        <div class="form-group">
+          <label for="currentPassword">Current Password</label>
+          <input type="password" id="currentPassword" class="form-control" placeholder="Enter current password">
+        </div>
+
+        <div class="form-group">
+          <label for="newPassword">New Password</label>
+          <input type="password" id="newPassword" class="form-control" placeholder="Enter new password">
+        </div>
+
+        <div class="form-group">
+          <label for="confirmPassword">Confirm New Password</label>
+          <input type="password" id="confirmPassword" class="form-control" placeholder="Confirm new password">
+        </div>
+
+        <button class="btn btn-primary" onclick="changePassword()">
+          <i class="fas fa-key"></i> Change Password
+        </button>
+
+        <p id="passwordMsg" style="margin-top: 12px; font-size: 14px; font-weight: 600;"></p>
+      </div>
+
+    </div>
+
+  </div>
+
+  <script>
+    const user = JSON.parse(localStorage.getItem("user"));
+
+    if (!user || user.role !== "student") {
+      window.location.href = "login.html";
+    } else {
+      document.getElementById("name").value = user.student_name || "";
+      document.getElementById("student_id").value = user.university_id || "";
+      document.getElementById("phone").value = user.phone || "";
+      document.getElementById("room").value = user.room || "Not Assigned";
+    }
+
+    function enableEdit() {
+      document.getElementById("name").readOnly = false;
+      document.getElementById("phone").readOnly = false;
+
+      document.getElementById("editBtn").style.display = "none";
+      document.getElementById("saveBtn").style.display = "inline-flex";
+    }
+
+    function saveProfile() {
+      const name = document.getElementById("name").value;
+      const phone = document.getElementById("phone").value;
+
+      fetch(`http://localhost:3000/student-profile/${user.student_db_id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, phone })
+      })
+        .then(res => res.json())
+        .then(data => {
+          document.getElementById("msg").innerText = data.message;
+
+          if (data.message === "Profile updated successfully") {
+            user.student_name = name;
+            user.phone = phone;
+            localStorage.setItem("user", JSON.stringify(user));
+
+            document.getElementById("name").readOnly = true;
+            document.getElementById("phone").readOnly = true;
+
+            document.getElementById("editBtn").style.display = "inline-flex";
+            document.getElementById("saveBtn").style.display = "none";
+          }
+        })
+        .catch(error => {
+          document.getElementById("msg").innerText = "Server connection failed";
+          console.log(error);
+        });
+    }
+
+    function changePassword() {
+      const currentPassword = document.getElementById("currentPassword").value;
+      const newPassword = document.getElementById("newPassword").value;
+      const confirmPassword = document.getElementById("confirmPassword").value;
+
+      fetch(`http://localhost:3000/change-password/${user.student_db_id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword, newPassword, confirmPassword })
+      })
+        .then(res => res.json())
+        .then(data => {
+          document.getElementById("passwordMsg").innerText = data.message;
+
+          if (data.message === "Password changed successfully") {
+            document.getElementById("currentPassword").value = "";
+            document.getElementById("newPassword").value = "";
+            document.getElementById("confirmPassword").value = "";
+          }
+        })
+        .catch(error => {
+          document.getElementById("passwordMsg").innerText = "Server connection failed";
+          console.log(error);
+        });
+    }
+  </script>
+
+</body>
+</html>

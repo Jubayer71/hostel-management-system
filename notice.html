@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Add Student</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <div class="topbar">
+    <span class="menu-btn" onclick="toggleSidebar()">☰</span>
+  </div>
+
+  <div class="sidebar" id="sidebar">
+    <a href="admin_dashboard.html"><i class="fas fa-home"></i> Dashboard</a>
+    <a href="student_list.html"><i class="fas fa-user-graduate"></i> Students</a>
+    <a href="face_recognition.html"><i class="fas fa-user-check"></i> Facial Registration</a>
+    <a href="live_monitoring.html"><i class="fas fa-video"></i> Live Monitoring</a>
+    <a href="rooms.html"><i class="fas fa-bed"></i> Rooms</a>
+    <a href="notice.html" class="active"><i class="fas fa-bullhorn"></i> Notices</a>
+    <a href="complaints.html"><i class="fas fa-exclamation-circle"></i> Complaints</a>
+    <a href="payments.html"><i class="fas fa-money-bill-wave"></i> Payments</a>
+    <a href="entry_exit_logs.html"><i class="fas fa-clock"></i> Entry/Exit Logs</a>
+    <button onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</button>
+  </div>
+
+  <div class="page-container">
+
+    <div class="page-header">
+      <h2>Notices</h2>
+    </div>
+
+    <div class="status-banner" id="msg" style="display:none;"></div>
+
+    <div class="two-col-grid">
+
+      <!-- Add Notice Card -->
+      <div class="card">
+        <h3>Add Notice</h3>
+
+        <div class="form-group">
+          <label for="title">Title</label>
+          <input id="title" class="form-control" placeholder="Title">
+        </div>
+
+        <div class="form-group">
+          <label for="description">Description</label>
+          <textarea id="description" class="form-control" placeholder="Description"></textarea>
+        </div>
+
+        <button class="btn btn-success" onclick="addNotice()">Add Notice</button>
+      </div>
+
+      <!-- All Notices Card -->
+      <div class="card">
+        <h3>All Notices</h3>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody id="noticeTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <script>
+    function toggleSidebar() {
+      document.getElementById("sidebar").classList.toggle("active");
+    }
+
+    function logout() {
+      localStorage.removeItem("user");
+      window.location.href = "login.html";
+    }
+
+    function addNotice() {
+      const title = document.getElementById("title").value;
+      const description = document.getElementById("description").value;
+
+      fetch("http://localhost:3000/add-notice", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ title, description })
+      })
+        .then(res => res.json())
+        .then(data => {
+          const msgEl = document.getElementById("msg");
+          msgEl.style.display = "block";
+          msgEl.innerText = data.message;
+          loadNotices();
+
+          document.getElementById("title").value = "";
+          document.getElementById("description").value = "";
+        });
+    }
+
+    function loadNotices() {
+      fetch("http://localhost:3000/notices")
+        .then(res => res.json())
+        .then(data => {
+          let rows = "";
+
+          data.forEach(n => {
+            rows += `
+              <tr>
+                <td>${n.title}</td>
+                <td>${n.description}</td>
+              </tr>
+            `;
+          });
+
+          document.getElementById("noticeTable").innerHTML = rows;
+        });
+    }
+
+    window.onload = loadNotices;
+  </script>
+
+</body>
+</html>

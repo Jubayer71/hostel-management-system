@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Room - Hostel Management System</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="studentStyle.css">
+</head>
+
+<body>
+
+  <div class="topbar">
+    <a href="student_dashboard.html" class="topbar-brand">
+      <i class="fas fa-building"></i> Student Portal
+    </a>
+
+    <div class="topbar-actions">
+      <a href="student_dashboard.html" class="btn btn-secondary btn-sm">
+        <i class="fas fa-arrow-left"></i> Dashboard
+      </a>
+    </div>
+  </div>
+
+  <div class="page-container">
+
+    <div class="page-header">
+      <div>
+        <h2>My Room</h2>
+        <p class="page-subtitle">View your current room allocation and room details.</p>
+      </div>
+    </div>
+
+    <div class="status-banner" id="roomStatus">
+      Checking room allocation...
+    </div>
+
+    <div id="roomDetails" class="card">
+      <h3>Room Information</h3>
+
+      <div class="room-highlight">
+        <span>Room Number</span>
+        <h2 id="roomNumber">Loading...</h2>
+      </div>
+
+      <div class="room-stats">
+        <div class="room-stat">
+          <h3 id="capacity">-</h3>
+          <p>Total Capacity</p>
+        </div>
+
+        <div class="room-stat">
+          <h3 id="occupied">-</h3>
+          <p>Occupied Seats</p>
+        </div>
+
+        <div class="room-stat">
+          <h3 id="available">-</h3>
+          <p>Available Seats</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const user = JSON.parse(localStorage.getItem("user"));
+
+    if (!user || user.role !== "student") {
+      window.location.href = "login.html";
+    } else {
+      loadRoomDetails();
+    }
+
+    function loadRoomDetails() {
+      if (!user.room_id) {
+        document.getElementById("roomNumber").innerText = "Not Assigned";
+        document.getElementById("capacity").innerText = "-";
+        document.getElementById("occupied").innerText = "-";
+        document.getElementById("available").innerText = "-";
+        document.getElementById("roomStatus").innerText =
+          "You currently don't have an assigned room.";
+        document.getElementById("roomStatus").style.borderLeftColor = "#dc3545";
+        return;
+      }
+
+      fetch("http://localhost:3000/rooms")
+        .then(res => res.json())
+        .then(rooms => {
+          const room = rooms.find(
+            r => Number(r.id) === Number(user.room_id)
+          );
+
+          if (!room) {
+            document.getElementById("roomNumber").innerText = "Not Found";
+            document.getElementById("roomStatus").innerText =
+              "Room information could not be found.";
+            return;
+          }
+
+          document.getElementById("roomNumber").innerText = room.room_number;
+          document.getElementById("capacity").innerText = room.capacity;
+          document.getElementById("occupied").innerText = room.occupied;
+          document.getElementById("available").innerText = room.available;
+
+          document.getElementById("roomStatus").innerText =
+            "You have an assigned room.";
+          document.getElementById("roomStatus").style.borderLeftColor = "#198754";
+        })
+        .catch(error => {
+          console.log(error);
+          document.getElementById("roomStatus").innerText =
+            "Failed to load room information.";
+        });
+    }
+  </script>
+
+</body>
+</html>

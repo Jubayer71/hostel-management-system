@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Payment Management</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+
+  <style>
+    .filter-bar {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .filter-bar #searchInput {
+      flex: 1;
+      min-width: 220px;
+    }
+
+    .filter-bar #statusFilter {
+      width: 180px;
+      min-width: 150px;
+    }
+
+    @media (max-width: 600px) {
+      .filter-bar #statusFilter {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="topbar">
+    <span class="menu-btn" onclick="toggleSidebar()">☰</span>
+  </div>
+
+  <div class="sidebar" id="sidebar">
+    <a href="admin_dashboard.html"><i class="fas fa-home"></i> Dashboard</a>
+    <a href="student_list.html"><i class="fas fa-user-graduate"></i> Students</a>
+    <a href="face_recognition.html"><i class="fas fa-user-check"></i> Facial Registration</a>
+    <a href="live_monitoring.html"><i class="fas fa-video"></i> Live Monitoring</a>
+    <a href="rooms.html"><i class="fas fa-bed"></i> Rooms</a>
+    <a href="notice.html"><i class="fas fa-bullhorn"></i> Notices</a>
+    <a href="complaints.html"><i class="fas fa-exclamation-circle"></i> Complaints</a>
+    <a href="payments.html" class="active"><i class="fas fa-money-bill-wave"></i> Payments</a>
+    <a href="entry_exit_logs.html"><i class="fas fa-clock"></i> Entry/Exit Logs</a>
+    <button onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</button>
+  </div>
+
+  <div class="page-container">
+
+    <div class="page-header">
+      <h2>Payment Management</h2>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="stat-grid">
+      <div class="card stat-card">
+        <span class="stat-label">Total Collected</span>
+        <span class="stat-value" id="totalCollected">৳0</span>
+      </div>
+
+      <div class="card stat-card">
+        <span class="stat-label">Outstanding</span>
+        <span class="stat-value" id="outstanding">৳0</span>
+      </div>
+
+      <div class="card stat-card">
+        <span class="stat-label">Paid Students</span>
+        <span class="stat-value" id="paidCount">0</span>
+      </div>
+
+      <div class="card stat-card">
+        <span class="stat-label">Unpaid Students</span>
+        <span class="stat-value" id="unpaidCount">0</span>
+      </div>
+    </div>
+
+    <!-- Payment Records Card -->
+    <div class="card">
+      <h3>Payment Records</h3>
+
+      <!-- Search and Filter -->
+      <div class="filter-bar">
+        <input
+          type="text"
+          id="searchInput"
+          class="form-control"
+          placeholder="Search student..."
+          onkeyup="filterPayments()"
+        >
+
+        <select id="statusFilter" class="form-control" onchange="filterPayments()">
+          <option value="All">All Payments</option>
+          <option value="Paid">Paid</option>
+          <option value="Unpaid">Unpaid</option>
+        </select>
+      </div>
+
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Student Name</th>
+              <th>University ID</th>
+              <th>Month</th>
+              <th>Amount</th>
+              <th>Status</th>
+              <th>Payment Date</th>
+            </tr>
+          </thead>
+
+          <tbody id="paymentTable">
+            <tr>
+              <td colspan="6">Loading...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const user = JSON.parse(localStorage.getItem("user"));
+
+    if (!user) {
+      window.location.href = "login.html";
+    }
+
+    let allPayments = [];
+
+    function toggleSidebar() {
+      document.getElementById("sidebar").classList.toggle("active");
+    }
+
+    function logout() {
+      localStorage.removeItem("user");
+      window.location.href = "login.html";
+    }
+
+    function loadPayments() {
+      fetch("http://localhost:3000/all-payments")
+        .then(res => res.json())
+        .then(data => {
+          allPayments = data;
+
+          updateSummary();
+          displayPayments(allPayments);
+        })
+        .catch(error => {
+          console.error(error);
+          document.getElementById("paymentTable").innerHTML =
+            '<tr><td colspan="6">Could not load payments</td></tr>';
+        });
+    }
+
+    function updateSummary() {
+      let collected = 0;
+      let outstandingAmount = 0;
+      let paid = 0;
+      let unpaid = 0;
+
+      allPayments.forEach(payment => {
+        if (payment.status === "Paid") {
+          collected += Number(payment.amount);
+          paid++;
+        } else {
+          outstandingAmount += Number(payment.amount);
+          unpaid++;
+        }
+      });
+
+      document.getElementById("totalCollected").innerText =
+        "৳" + collected.toLocaleString();
+
+      document.getElementById("outstanding").innerText =
+        "৳" + outstandingAmount.toLocaleString();
+
+      document.getElementById("paidCount").innerText = paid;
+
+      document.getElementById("unpaidCount").innerText = unpaid;
+    }
+
+    function displayPayments(payments) {
+      const table = document.getElementById("paymentTable");
+
+      table.innerHTML = "";
+
+      if (payments.length === 0) {
+        table.innerHTML =
+          '<tr><td colspan="6">No payment records found</td></tr>';
+        return;
+      }
+
+      payments.forEach(payment => {
+        let paymentDate = payment.payment_date
+          ? new Date(payment.payment_date).toLocaleString()
+          : "Not Paid";
+
+        let monthName = new Date(
+          payment.year,
+          payment.month - 1
+        ).toLocaleString("en-US", { month: "long" });
+
+        const isPaid = payment.status === "Paid";
+
+        table.innerHTML += `
+          <tr>
+            <td>${payment.name}</td>
+            <td>${payment.student_id}</td>
+            <td>${monthName} ${payment.year}</td>
+            <td>৳${Number(payment.amount).toLocaleString()}</td>
+            <td>
+              <span class="badge ${isPaid ? "badge-success" : "badge-danger"}">
+                ${payment.status}
+              </span>
+            </td>
+            <td>${paymentDate}</td>
+          </tr>
+        `;
+      });
+    }
+
+    function filterPayments() {
+      const search = document.getElementById("searchInput")
+        .value.toLowerCase();
+
+      const status = document.getElementById("statusFilter").value;
+
+      const filtered = allPayments.filter(payment => {
+        const matchesSearch =
+          payment.name.toLowerCase().includes(search) ||
+          payment.student_id.toLowerCase().includes(search);
+
+        const matchesStatus =
+          status === "All" || payment.status === status;
+
+        return matchesSearch && matchesStatus;
+      });
+
+      displayPayments(filtered);
+    }
+
+    loadPayments();
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Complaints - Hostel Management System</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="studentStyle.css">
+
+  <style>
+    textarea.form-control {
+      min-height: 130px;
+      resize: vertical;
+    }
+
+    .badge-warning {
+      background: #fef9c3;
+      color: #854d0e;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="topbar">
+    <a href="student_dashboard.html" class="topbar-brand">
+      <i class="fas fa-building"></i> Student Portal
+    </a>
+
+    <div class="topbar-actions">
+      <a href="student_dashboard.html" class="btn btn-secondary btn-sm">
+        <i class="fas fa-arrow-left"></i> Dashboard
+      </a>
+    </div>
+  </div>
+
+  <div class="page-container">
+
+    <div class="page-header">
+      <div>
+        <h2>Submit a Complaint</h2>
+        <p class="page-subtitle">Let the hostel administration know about any issues.</p>
+      </div>
+    </div>
+
+    <div class="two-col-grid">
+
+      <!-- Write Complaint Card -->
+      <div class="card">
+        <h3>Write Your Complaint</h3>
+
+        <div class="form-group">
+          <label for="complaintMessage">Complaint Details</label>
+          <textarea
+            id="complaintMessage"
+            class="form-control"
+            placeholder="Describe your complaint..."
+            rows="5"
+          ></textarea>
+        </div>
+
+        <button class="btn btn-primary" onclick="submitComplaint()">
+          <i class="fas fa-paper-plane"></i> Submit Complaint
+        </button>
+
+        <p id="complaintMsg" style="margin-top: 12px; font-size: 14px; font-weight: 600;"></p>
+      </div>
+
+      <!-- My Complaints Card -->
+      <div class="card">
+        <h3>My Complaints</h3>
+
+        <div id="complaintHistory">
+          Loading complaints...
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <script>
+    const user = JSON.parse(localStorage.getItem("user"));
+
+    if (!user || user.role !== "student") {
+      window.location.href = "login.html";
+    }
+
+    function submitComplaint() {
+      const message = document.getElementById("complaintMessage").value.trim();
+
+      if (!message) {
+        document.getElementById("complaintMsg").innerText =
+          "Please write your complaint first.";
+        return;
+      }
+
+      fetch("http://localhost:3000/add-complaint", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          student_username: user.username,
+          message: message
+        })
+      })
+        .then(res => res.json())
+        .then(data => {
+          document.getElementById("complaintMsg").innerText = data.message;
+
+          if (data.message === "Complaint submitted") {
+            document.getElementById("complaintMessage").value = "";
+            loadMyComplaints();
+          }
+        })
+        .catch(error => {
+          console.log(error);
+          document.getElementById("complaintMsg").innerText =
+            "Failed to connect to server.";
+        });
+    }
+
+    function loadMyComplaints() {
+      fetch(`http://localhost:3000/student-complaints/${user.username}`)
+        .then(res => res.json())
+        .then(data => {
+          const history = document.getElementById("complaintHistory");
+
+          if (data.length === 0) {
+            history.innerHTML =
+              '<p style="color:#6c757d; margin:0;">You haven\'t submitted any complaints yet.</p>';
+            return;
+          }
+
+          let rows = "";
+
+          data.forEach(c => {
+            const isPending = String(c.status).toLowerCase() === "pending";
+
+            rows += `
+              <tr>
+                <td>${c.message}</td>
+                <td style="white-space: nowrap;">
+                  <span class="badge ${isPending ? "badge-warning" : "badge-success"}" style="text-transform: capitalize;">
+                    ${c.status}
+                  </span>
+                </td>
+              </tr>
+            `;
+          });
+
+          history.innerHTML = `
+            <div class="table-wrapper">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Complaint</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>
+          `;
+        })
+        .catch(error => {
+          console.log(error);
+          document.getElementById("complaintHistory").innerText =
+            "Failed to load complaint history.";
+        });
+    }
+
+    loadMyComplaints();
+  </script>
+
+</body>
+</html>

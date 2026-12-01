@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Add Student</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <div class="topbar">
+    <span class="menu-btn" onclick="toggleSidebar()">☰</span>
+  </div>
+
+  <div class="sidebar" id="sidebar">
+    <a href="admin_dashboard.html"><i class="fas fa-home"></i> Dashboard</a>
+    <a href="student_list.html"><i class="fas fa-user-graduate"></i> Students</a>
+    <a href="face_recognition.html"><i class="fas fa-user-check"></i> Facial Registration</a>
+    <a href="live_monitoring.html"><i class="fas fa-video"></i> Live Monitoring</a>
+    <a href="rooms.html"><i class="fas fa-bed"></i> Rooms</a>
+    <a href="notice.html"><i class="fas fa-bullhorn"></i> Notices</a>
+    <a href="complaints.html" class="active"><i class="fas fa-exclamation-circle"></i> Complaints</a>
+    <a href="payments.html"><i class="fas fa-money-bill-wave"></i> Payments</a>
+    <a href="entry_exit_logs.html"><i class="fas fa-clock"></i> Entry/Exit Logs</a>
+    <button onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</button>
+  </div>
+
+  <div class="page-container">
+
+    <div class="page-header">
+      <h2>Complaints</h2>
+    </div>
+
+    <div class="card">
+      <h3>All Complaints</h3>
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Message</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="complaintTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    function toggleSidebar() {
+      document.getElementById("sidebar").classList.toggle("active");
+    }
+
+    function logout() {
+      localStorage.removeItem("user");
+      window.location.href = "login.html";
+    }
+
+    function loadComplaints() {
+      fetch("http://localhost:3000/complaints")
+        .then(res => res.json())
+        .then(data => {
+          let rows = "";
+
+          data.forEach(c => {
+            const isPending = c.status === "pending";
+            rows += `
+              <tr>
+                <td>${c.student_username}</td>
+                <td>${c.message}</td>
+                <td>
+                  <span class="badge ${isPending ? "badge-warning" : "badge-success"}">
+                    ${c.status}
+                  </span>
+                </td>
+                <td>
+                  ${isPending
+                    ? `<button class="btn btn-success btn-sm" onclick="resolveComplaint(${c.id})">Resolve</button>`
+                    : "Done"}
+                </td>
+              </tr>
+            `;
+          });
+
+          document.getElementById("complaintTable").innerHTML = rows;
+        });
+    }
+
+    function resolveComplaint(id) {
+      fetch(`http://localhost:3000/resolve-complaint/${id}`, {
+        method: "PUT"
+      })
+        .then(res => res.json())
+        .then(() => {
+          loadComplaints();
+        });
+    }
+
+    window.onload = loadComplaints;
+  </script>
+
+</body>
+</html>

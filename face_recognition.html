@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Facial Registration</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+
+  <style>
+    .camera-modes {
+      display: flex;
+      gap: 12px;
+      margin: 15px 0 20px;
+      flex-wrap: wrap;
+    }
+
+    .camera-preview {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #171717;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .camera-preview video,
+    .camera-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .camera-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .progress-row {
+      display: flex;
+      justify-content: space-between;
+      margin: 14px 0 6px;
+      font-size: 14px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: #e5e7eb;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: #198754;
+      transition: width 0.3s;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="topbar">
+    <span class="menu-btn" onclick="toggleSidebar()">☰</span>
+  </div>
+
+  <!-- Sidebar -->
+  <div class="sidebar" id="sidebar">
+    <a href="admin_dashboard.html"><i class="fas fa-home"></i> Dashboard</a>
+    <a href="student_list.html"><i class="fas fa-user-graduate"></i> Students</a>
+    <a href="face_recognition.html" class="active"><i class="fas fa-user-check"></i> Facial Registration</a>
+    <a href="live_monitoring.html"><i class="fas fa-video"></i> Live Monitoring</a>
+    <a href="rooms.html"><i class="fas fa-bed"></i> Rooms</a>
+    <a href="notice.html"><i class="fas fa-bullhorn"></i> Notices</a>
+    <a href="complaints.html"><i class="fas fa-exclamation-circle"></i> Complaints</a>
+    <a href="payments.html"><i class="fas fa-money-bill-wave"></i> Payments</a>
+    <a href="entry_exit_logs.html"><i class="fas fa-clock"></i> Entry/Exit Logs</a>
+    <button onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</button>
+  </div>
+
+  <!-- Main Content -->
+  <div class="page-container">
+
+    <div class="page-header">
+      <h2>Face Recognition Management</h2>
+    </div>
+
+    <!-- Capture Status -->
+    <div class="status-banner" id="captureStatus">
+      Select a student and start the Entry Camera.
+    </div>
+
+    <div class="two-col-grid">
+
+      <!-- Left Card: Camera Capture -->
+      <div class="card">
+        <h3>Register Student Face</h3>
+
+        <div class="form-group">
+          <label for="studentSelect">Select Student</label>
+          <select id="studentSelect" class="form-control">
+            <option value="">Loading students...</option>
+          </select>
+        </div>
+
+        <!-- Camera Mode Selection -->
+        <label style="font-size:14px; font-weight:600; color:#333;">Choose Camera</label>
+        <div class="camera-modes">
+          <button type="button" id="entryMode" class="btn btn-secondary active" onclick="selectCameraMode('entry')">
+            <i class="fas fa-door-open"></i> Entry Camera
+          </button>
+
+          <button type="button" id="exitMode" class="btn btn-secondary" onclick="selectCameraMode('exit')">
+            <i class="fas fa-door-closed"></i> Exit Camera
+          </button>
+        </div>
+
+        <!-- Camera Preview -->
+        <div class="camera-preview">
+          <video id="camera" autoplay playsinline style="display:block; transform:scaleX(-1);"></video>
+          <img id="phoneCamera" alt="Exit Camera Preview" style="display:none;">
+          <canvas id="canvas" style="display:none;"></canvas>
+        </div>
+
+        <!-- Camera Buttons -->
+        <div class="camera-controls">
+          <button type="button" id="startCamera" class="btn btn-primary" onclick="startCamera()">
+            <i class="fas fa-video"></i> Start Camera
+          </button>
+
+          <button type="button" id="autoCapture" class="btn btn-success" onclick="startAutoCapture()">
+            <i class="fas fa-camera"></i> Start Auto Capture
+          </button>
+
+          <button type="button" id="stopCamera" class="btn btn-danger" onclick="stopCamera()">
+            <i class="fas fa-stop"></i> Stop
+          </button>
+        </div>
+      </div>
+
+      <!-- Right Card: Progress -->
+      <div class="card">
+        <h3>Registration Progress</h3>
+
+        <div class="progress-row">
+          <span>Entry Camera</span>
+          <strong id="entryCount">0 / 30</strong>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="entryProgress"></div>
+        </div>
+
+        <div class="progress-row">
+          <span>Exit Camera</span>
+          <strong id="exitCount">0 / 30</strong>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="exitProgress"></div>
+        </div>
+
+        <hr style="border:0; border-top:1px solid #eee; margin:20px 0;">
+
+        <div class="progress-row">
+          <strong>Total Samples</strong>
+          <strong id="totalCount">0 / 60</strong>
+        </div>
+
+        <p style="color:#6c757d; font-size:13px; margin-top:20px; line-height:1.5;">
+          Registration target: 30 Entry Camera samples and 30 Exit Camera samples (60 total).
+          Capture interval: 0.5 seconds. Model training runs automatically once 60 samples are captured.
+        </p>
+      </div>
+
+    </div>
+
+  </div>
+
+  <script>
+    // Flask services
+    const REGISTRATION_API = "http://localhost:5000";
+    const MONITORING_API = "http://localhost:5001";
+
+    // Login check
+    const user = JSON.parse(localStorage.getItem("user"));
+
+    if (!user) {
+      window.location.href = "login.html";
+    }
+
+    // Sidebar toggle
+    function toggleSidebar() {
+      document.getElementById("sidebar").classList.toggle("active");
+    }
+
+    // Logout
+    function logout() {
+      stopCamera();
+      localStorage.removeItem("user");
+      window.location.href = "login.html";
+    }
+
+    // Load students into dropdown
+    function loadStudents() {
+      fetch("http://localhost:3000/students")
+        .then(response => {
+          if (!response.ok) {
+            throw new Error("Failed to load students");
+          }
+          return response.json();
+        })
+        .then(data => {
+          const select = document.getElementById("studentSelect");
+          select.innerHTML = '<option value="">-- Select Student --</option>';
+
+          data.forEach(student => {
+            select.innerHTML += `
+              <option value="${student.student_id}">
+                ${student.name} (${student.student_id})
+              </option>
+            `;
+          });
+        })
+        .catch(error => {
+          console.error(error);
+          document.getElementById("studentSelect").innerHTML =
+            '<option value="">Unable to load students</option>';
+        });
+    }
+
+    // Camera and capture state
+    let stream = null;
+    let cameraMode = "entry";
+    let entrySamples = 0;
+    let exitSamples = 0;
+    let captureRunning = false;
+    let trainingStarted = false;
+    let trainingCompleted = false;
+
+    const MAX_SAMPLES = 30;
+    const CAPTURE_INTERVAL = 500;
+
+    // DroidCam URL for phone camera (Exit Camera)
+    const DROIDCAM_URL = "http://10.195.50.8:4747/video";
+
+    const video = document.getElementById("camera");
+    const phoneCamera = document.getElementById("phoneCamera");
+    const canvas = document.getElementById("canvas");
+    const context = canvas.getContext("2d");
+
+    let phoneCameraLoaded = false;
+    let previousStudent = "";
+
+    // Select Entry or Exit camera
+    function selectCameraMode(mode) {
+      if (captureRunning || trainingStarted) {
+        alert("Please wait until the current operation finishes.");
+        return;
+      }
+
+      stopCamera();
+
+      cameraMode = mode;
+
+      document.getElementById("entryMode").classList.toggle("active", mode === "entry");
+      document.getElementById("exitMode").classList.toggle("active", mode === "exit");
+
+      if (mode === "entry") {
+        video.style.display = "block";
+        phoneCamera.style.display = "none";
+
+        document.getElementById("captureStatus").innerText =
+          "Entry Camera selected. Click Start Camera.";
+      } else {
+        video.style.display = "none";
+        phoneCamera.style.display = "block";
+
+        document.getElementById("captureStatus").innerText =
+          "Exit Camera selected. Click Start Camera.";
+      }
+    }
+
+    // Start selected camera
+    async function startCamera() {
+      if (stream || phoneCameraLoaded) {
+        return true;
+      }
+
+      // Entry Camera (Laptop webcam)
+      if (cameraMode === "entry") {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false
+          });
+
+          video.srcObject = stream;
+          await video.play();
+
+          document.getElementById("captureStatus").innerText =
+            "Entry Camera started successfully.";
+
+          return true;
+        } catch (error) {
+          console.error(error);
+
+          document.getElementById("captureStatus").innerText =
+            "Unable to access Entry Camera.";
+
+          return false;
+        }
+      }
+
+      // Exit Camera (Phone camera via DroidCam)
+      try {
+        phoneCameraLoaded = false;
+        phoneCamera.crossOrigin = "anonymous";
+
+        phoneCamera.onload = function () {
+          phoneCameraLoaded = true;
+          document.getElementById("captureStatus").innerText =
+            "Exit Camera connected successfully.";
+        };
+
+        phoneCamera.onerror = function () {
+          phoneCameraLoaded = false;
+          document.getElementById("captureStatus").innerText =
+            "Unable to connect to DroidCam. Check phone connection and IP address.";
+        };
+
+        phoneCamera.src = DROIDCAM_URL;
+
+        document.getElementById("captureStatus").innerText =
+          "Connecting to Exit Camera...";
+
+        return await new Promise(resolve => {
+          let attempts = 0;
+
+          const checkConnection = setInterval(() => {
+            attempts++;
+
+            if (phoneCameraLoaded) {
+              clearInterval(checkConnection);
+              resolve(true);
+            }
+
+            if (attempts >= 20) {
+              clearInterval(checkConnection);
+              resolve(false);
+            }
+          }, 500);
+        });
+      } catch (error) {
+        console.error(error);
+        return false;
+      }
+    }
+
+    // Update UI progress counters
+    function updateProgress() {
+      document.getElementById("entryCount").innerText = entrySamples + " / 30";
+      document.getElementById("exitCount").innerText = exitSamples + " / 30";
+      document.getElementById("totalCount").innerText = (entrySamples + exitSamples) + " / 60";
+
+      document.getElementById("entryProgress").style.width =
+        Math.min(entrySamples / 30 * 100, 100) + "%";
+
+      document.getElementById("exitProgress").style.width =
+        Math.min(exitSamples / 30 * 100, 100) + "%";
+    }
+
+    // Capture one face image and send to backend
+    async function captureOneFace() {
+      const student = document.getElementById("studentSelect");
+
+      if (!student.value) {
+        throw new Error("Please select a student first.");
+      }
+
+      let currentSamples = cameraMode === "entry" ? entrySamples : exitSamples;
+
+      if (currentSamples >= MAX_SAMPLES) {
+        return false;
+      }
+
+      if (cameraMode === "entry" && (!stream || video.readyState < 2)) {
+        throw new Error("Entry Camera is not ready.");
+      }
+
+      if (cameraMode === "exit" && (!phoneCameraLoaded || !phoneCamera.naturalWidth)) {
+        throw new Error("Exit Camera is not ready.");
+      }
+
+      const source = cameraMode === "entry" ? video : phoneCamera;
+
+      canvas.width = source.videoWidth || source.naturalWidth;
+      canvas.height = source.videoHeight || source.naturalHeight;
+
+      context.drawImage(source, 0, 0, canvas.width, canvas.height);
+
+      const image = canvas.toDataURL("image/jpeg", 0.9);
+
+      const response = await fetch(`${REGISTRATION_API}/capture-face`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          student_id: student.value,
+          image: image
+        })
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        if (result.error && result.error.toLowerCase().includes("no face")) {
+          return false;
+        }
+        throw new Error(result.error || "Face capture failed.");
+      }
+
+      if (cameraMode === "entry") {
+        entrySamples++;
+      } else {
+        exitSamples++;
+      }
+
+      updateProgress();
+
+      return true;
+    }
+
+    // Train model and reload Live Monitoring model
+    async function trainAndReloadModel() {
+      if (trainingStarted || trainingCompleted) {
+        return;
+      }
+
+      if (entrySamples !== 30 || exitSamples !== 30) {
+        return;
+      }
+
+      trainingStarted = true;
+
+      document.getElementById("captureStatus").innerText =
+        "All 60 samples captured. Training face recognition model...";
+
+      try {
+        // Step 1: Train model
+        const trainingResponse = await fetch(`${REGISTRATION_API}/train-model`, {
+          method: "POST"
+        });
+
+        const trainingResult = await trainingResponse.json();
+
+        if (!trainingResponse.ok || !trainingResult.success) {
+          throw new Error(trainingResult.message || "Model training failed.");
+        }
+
+        document.getElementById("captureStatus").innerText =
+          "Training completed. Updating Live Monitoring model...";
+
+        // Step 2: Reload model in Live Monitoring
+        const reloadResponse = await fetch(`${MONITORING_API}/reload-model`, {
+          method: "POST"
+        });
+
+        const reloadResult = await reloadResponse.json();
+
+        if (!reloadResponse.ok || !reloadResult.success) {
+          throw new Error(reloadResult.message || "Model reload failed.");
+        }
+
+        trainingCompleted = true;
+        trainingStarted = false;
+
+        document.getElementById("captureStatus").innerText =
+          "Registration completed successfully! Model trained and Live Monitoring updated.";
+
+        alert(
+          "Face registration completed!\n\n" +
+          "60 face samples captured.\n" +
+          "Model training successful.\n" +
+          "Live Monitoring model updated."
+        );
+      } catch (error) {
+        console.error("Automatic training error:", error);
+
+        trainingStarted = false;
+
+        document.getElementById("captureStatus").innerText =
+          "Training/reload error: " + error.message + ". Click Start Auto Capture to retry.";
+
+        alert(
+          "Automatic model training or reload failed:\n" +
+          error.message +
+          "\n\nCheck that both Flask services are running, then click Start Auto Capture to retry."
+        );
+      }
+    }
+
+    // Start automatic capture
+    async function startAutoCapture() {
+      const student = document.getElementById("studentSelect");
+
+      if (!student.value) {
+        alert("Please select a student first.");
+        return;
+      }
+
+      let currentSamples = cameraMode === "entry" ? entrySamples : exitSamples;
+
+      if (trainingCompleted) {
+        alert("Registration is already completed for this student.");
+        return;
+      }
+
+      if (currentSamples >= MAX_SAMPLES) {
+        if (entrySamples === 30 && exitSamples === 30) {
+          await trainAndReloadModel();
+          return;
+        }
+
+        alert("This camera has already captured 30 samples.");
+        return;
+      }
+
+      if (!stream && !phoneCameraLoaded) {
+        const started = await startCamera();
+        if (!started) {
+          return;
+        }
+      }
+
+      captureRunning = true;
+
+      document.getElementById("autoCapture").disabled = true;
+      document.getElementById("startCamera").disabled = true;
+
+      document.getElementById("captureStatus").innerText =
+        "Automatic capture started...";
+
+      try {
+        while (captureRunning) {
+          let samples = cameraMode === "entry" ? entrySamples : exitSamples;
+
+          if (samples >= MAX_SAMPLES) {
+            break;
+          }
+
+          const saved = await captureOneFace();
+
+          if (saved) {
+            const updatedSamples = cameraMode === "entry" ? entrySamples : exitSamples;
+
+            document.getElementById("captureStatus").innerText =
+              cameraMode.toUpperCase() +
+              " CAMERA: " +
+              updatedSamples +
+              " / 30 samples captured.";
+          } else {
+            document.getElementById("captureStatus").innerText =
+              "No face detected. Adjust your position. Retrying...";
+          }
+
+          await new Promise(resolve => setTimeout(resolve, CAPTURE_INTERVAL));
+        }
+
+        if (captureRunning) {
+          document.getElementById("captureStatus").innerText =
+            cameraMode.toUpperCase() +
+            " CAMERA: 30 samples captured successfully!";
+        } else {
+          document.getElementById("captureStatus").innerText =
+            "Automatic capture stopped.";
+        }
+
+        // Automatically train and reload once both cameras have 30 samples
+        if (captureRunning && entrySamples === 30 && exitSamples === 30) {
+          await trainAndReloadModel();
+        }
+      } catch (error) {
+        console.error(error);
+
+        document.getElementById("captureStatus").innerText =
+          "Capture error: " + error.message;
+      } finally {
+        captureRunning = false;
+
+        document.getElementById("autoCapture").disabled = false;
+        document.getElementById("startCamera").disabled = false;
+      }
+    }
+
+    // Stop camera
+    function stopCamera() {
+      captureRunning = false;
+
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
+        video.srcObject = null;
+      }
+
+      phoneCamera.onload = null;
+      phoneCamera.onerror = null;
+      phoneCamera.removeAttribute("src");
+      phoneCameraLoaded = false;
+    }
+
+    // Reset progress when changing student
+    document.getElementById("studentSelect").addEventListener("change", function () {
+      const selectedStudent = this.value;
+
+      if (captureRunning || trainingStarted) {
+        alert("Please wait until capture/training is finished before changing students.");
+        this.value = previousStudent;
+        return;
+      }
+
+      previousStudent = selectedStudent;
+
+      entrySamples = 0;
+      exitSamples = 0;
+      trainingStarted = false;
+      trainingCompleted = false;
+
+      updateProgress();
+
+      document.getElementById("captureStatus").innerText = selectedStudent
+        ? "New student selected. Start Entry Camera or Exit Camera."
+        : "Select a student and start the Entry Camera.";
+    });
+
+    window.onload = loadStudents;
+    window.addEventListener("beforeunload", stopCamera);
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,28 @@
+
+# Node.js dependencies
+node_modules/
+
+# Python virtual environments and cache
+venv/
+**/venv/
+__pycache__/
+*.pyc
+
+# Face recognition data and student mappings
+face_service/dataset/
+face_service/face_model.yml
+face_service/labels.json
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Editor and OS files
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*

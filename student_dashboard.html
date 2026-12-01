@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Dashboard</title>
+  <link rel="stylesheet" href="studentStyle.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+
+<body>
+
+  <div class="student-container">
+
+    <div class="dashboard-header">
+      <div>
+        <h2>Student Portal</h2>
+        <p id="welcome">Welcome back!</p>
+      </div>
+
+      <button onclick="logout()" class="logout-btn">
+        <i class="fas fa-sign-out-alt"></i> Logout
+      </button>
+    </div>
+
+    <h3 class="section-title">Your Services</h3>
+
+    <div class="dashboard-grid">
+
+      <a href="student_profile.html" class="dashboard-card">
+        <i class="fas fa-user-circle"></i>
+        <h3>My Profile</h3>
+        <p>View your personal information</p>
+      </a>
+
+      <a href="student_room.html" class="dashboard-card">
+        <i class="fas fa-bed"></i>
+        <h3>My Room</h3>
+        <p>View your room and seat details</p>
+      </a>
+
+      <a href="seat_request.html" class="dashboard-card">
+        <i class="fas fa-chair"></i>
+        <h3>Seat Request</h3>
+        <p>Request a hostel seat</p>
+      </a>
+
+      <a href="student_notices.html" class="dashboard-card">
+        <i class="fas fa-bullhorn"></i>
+        <h3>Notices</h3>
+        <p>View hostel announcements</p>
+      </a>
+
+      <a href="student_complaints.html" class="dashboard-card">
+        <i class="fas fa-comment-dots"></i>
+        <h3>Complaints</h3>
+        <p>Submit and track complaints</p>
+      </a>
+
+      <a href="student_payments.html" class="dashboard-card">
+        <i class="fas fa-money-bill-wave"></i>
+        <h3>Payments</h3>
+        <p>View monthly fees and payment history</p>
+      </a>
+
+     
+
+    </div>
+
+    <div class="dashboard-footer">
+      <p>Hostel Management System</p>
+    </div>
+
+  </div>
+
+  <script>
+    const user = JSON.parse(localStorage.getItem("user"));
+
+    if (!user) {
+      window.location.href = "login.html";
+    } else if (user.role !== "student" || !user.student_db_id) {
+      alert("Student account information is missing.");
+      window.location.href = "login.html";
+    } else {
+      document.getElementById("welcome").innerText =
+        "Welcome back, " + (user.student_name || "Student") + "!";
+    }
+
+    function logout() {
+      localStorage.removeItem("user");
+      window.location.href = "login.html";
+    }
+  </script>
+
+</body>
+</html>

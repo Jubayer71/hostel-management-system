@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <div class="topbar">
+    <span class="menu-btn" onclick="toggleSidebar()">☰</span>
+  </div>
+
+  <!-- Sidebar -->
+  <div class="sidebar" id="sidebar">
+    <a href="admin_dashboard.html" class="active"><i class="fas fa-home"></i> Dashboard</a>
+    <a href="student_list.html"><i class="fas fa-user-graduate"></i> Students</a>
+    <a href="face_recognition.html"><i class="fas fa-user-check"></i> Facial Registration</a>
+    <a href="live_monitoring.html"><i class="fas fa-video"></i> Live Monitoring</a>
+    <a href="rooms.html"><i class="fas fa-bed"></i> Rooms</a>
+    <a href="notice.html"><i class="fas fa-bullhorn"></i> Notices</a>
+    <a href="complaints.html"><i class="fas fa-exclamation-circle"></i> Complaints</a>
+    <a href="payments.html"><i class="fas fa-money-bill-wave"></i> Payments</a>
+    <a href="entry_exit_logs.html"><i class="fas fa-clock"></i> Entry/Exit Logs</a>
+    <button onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</button>
+  </div>
+
+  <!-- Main Content -->
+  <div class="page-container">
+
+    <div class="page-header">
+      <h2>Admin Dashboard</h2>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="stat-grid">
+      <div class="card stat-card">
+        <span class="stat-label">Total Students</span>
+        <span class="stat-value" id="totalStudents">0</span>
+      </div>
+
+      <div class="card stat-card">
+        <span class="stat-label">Available Rooms</span>
+        <span class="stat-value" id="availableRooms">0</span>
+      </div>
+
+      <div class="card stat-card">
+        <span class="stat-label">Occupied Rooms</span>
+        <span class="stat-value" id="occupiedRooms">0</span>
+      </div>
+
+      <div class="card stat-card">
+        <span class="stat-label">Entries Today</span>
+        <span class="stat-value" id="entriesToday">0</span>
+      </div>
+    </div>
+
+    <!-- Recent Entries -->
+    <div class="card">
+      <h3>Recent Entries</h3>
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Time</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="recentLogs">
+            <tr>
+              <td colspan="3">Loading records...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const user = JSON.parse(localStorage.getItem("user"));
+
+    if (!user) {
+      window.location.href = "login.html";
+    }
+
+    function toggleSidebar() {
+      document.getElementById("sidebar").classList.toggle("active");
+    }
+
+    async function loadDashboard() {
+      try {
+        const [studentsResponse, roomsResponse, logsResponse] = await Promise.all([
+          fetch("http://localhost:3000/students"),
+          fetch("http://localhost:3000/rooms"),
+          fetch("http://localhost:3000/entry-exit-logs")
+        ]);
+
+        if (!studentsResponse.ok || !roomsResponse.ok || !logsResponse.ok) {
+          throw new Error("Could not load dashboard data");
+        }
+
+        const students = await studentsResponse.json();
+        const rooms = await roomsResponse.json();
+        const logs = await logsResponse.json();
+
+        // Total Students
+        document.getElementById("totalStudents").innerText = students.length;
+
+        // Available Rooms (rooms that still have free beds)
+        const available = rooms.filter(room => Number(room.available) > 0);
+        document.getElementById("availableRooms").innerText = available.length;
+
+        // Occupied Rooms (rooms that have at least one occupied bed)
+        const occupied = rooms.filter(room => Number(room.occupied) > 0);
+        document.getElementById("occupiedRooms").innerText = occupied.length;
+
+        // Entries Today (using local date)
+        const now = new Date();
+        const today =
+          now.getFullYear() + "-" +
+          String(now.getMonth() + 1).padStart(2, "0") + "-" +
+          String(now.getDate()).padStart(2, "0");
+
+        const todayEntries = logs.filter(log => {
+          const eventDate = String(log.event_time).substring(0, 10);
+          return log.event_type === "Entry" && eventDate === today;
+        });
+
+        document.getElementById("entriesToday").innerText = todayEntries.length;
+
+        // Recent Entry/Exit Logs (latest 5 records)
+        const recentLogs = document.getElementById("recentLogs");
+        recentLogs.innerHTML = "";
+
+        if (logs.length === 0) {
+          recentLogs.innerHTML = `<tr><td colspan="3">No entry/exit records found</td></tr>`;
+          return;
+        }
+
+        logs.slice(0, 5).forEach(log => {
+          const row = document.createElement("tr");
+
+          const nameCell = document.createElement("td");
+          nameCell.textContent = log.name || "Unknown Student";
+
+          const timeCell = document.createElement("td");
+          const eventDate = new Date(log.event_time);
+          timeCell.textContent = isNaN(eventDate.getTime())
+            ? log.event_time
+            : eventDate.toLocaleString();
+
+          const statusCell = document.createElement("td");
+          statusCell.textContent = log.event_type;
+
+          row.appendChild(nameCell);
+          row.appendChild(timeCell);
+          row.appendChild(statusCell);
+
+          recentLogs.appendChild(row);
+        });
+      } catch (error) {
+        console.error("Dashboard Error:", error);
+        document.getElementById("recentLogs").innerHTML =
+          `<tr><td colspan="3">Failed to load dashboard data</td></tr>`;
+      }
+    }
+
+    loadDashboard();
+
+    function logout() {
+      localStorage.removeItem("user");
+      window.location.href = "login.html";
+    }
+  </script>
+
+</body>
+</html>
